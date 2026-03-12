@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Testador de Webhook - API de Carros</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-family: monospace;
+        }
+        button {
+            background-color: #0066cc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0052a3;
+        }
+        .btn-green {
+            background-color: #28a745;
+        }
+        .btn-green:hover {
+            background-color: #218838;
+        }
+        .response-area {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #2d2d2d;
+            color: #a8ff60;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            min-height: 100px;
+        }
+        .hint {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+        .flex-container {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛠️ Simulador n8n (Testador Local)</h1>
+        <p>Use esta página para enviar Requisições POST imitando o n8n para a sua API hospedada na Vercel.</p>
+
+        <div class="form-group">
+            <label>URL do Webhook (Sua API Vercel):</label>
+            <input type="text" id="webhookUrl" value="https://SEU-APP.vercel.app/api/webhook" placeholder="https://exemplo.vercel.app/api/webhook">
+            <div class="hint">Adicione a URL gerada pela Vercel após o deploy.</div>
+        </div>
+
+        <div class="form-group">
+            <label>RemoteJID (Id do Grupo do WhatsApp simulado):</label>
+            <input type="text" id="remoteJid" value="120363386917497674@g.us">
+        </div>
+
+        <hr>
+        <h2>📤 Enviar Texto</h2>
+        <div class="form-group">
+            <textarea id="carText" rows="6" placeholder="Cole aqui a descrição do carro...">Hunday/Ix35 2016 aut Flex Ipva 2026  pago ✅
+$$$  58.990,00
+Fipe: 75.550,00
+Pintar 1 peça 
+Lacradissima 
+*Km: 118 correção de Km✅*
+Pneus ok
+Motor e caixa ok 
+Laudo 100% Aprovado✅</textarea>
+        </div>
+        <button onclick="sendText()">Enviar Apenas Texto</button>
+
+        <hr>
+        <h2>📸 Enviar Imagem</h2>
+        <div class="form-group">
+            <label>Selecione a foto do carro:</label>
+            <input type="file" id="carImage" accept="image/jpeg, image/png">
+            <div class="hint">A imagem será convertida para Base64 antes do envio, igual o n8n faria.</div>
+        </div>
+        <button class="btn-green" onclick="sendImage()">Enviar Apenas Imagem</button>
+
+        <hr>
+        <h2>📋 Log de Resposta</h2>
+        <div id="responseLog" class="response-area">Aguardando envios...</div>
+    </div>
+
+    <script>
+        function logResponse(text) {
+            const logPanel = document.getElementById('responseLog');
+            logPanel.innerText = `[${new Date().toLocaleTimeString()}] ${text}\n` + logPanel.innerText;
+        }
+
+        async function sendText() {
+            const url = document.getElementById('webhookUrl').value;
+            const remoteJid = document.getElementById('remoteJid').value;
+            const text = document.getElementById('carText').value;
+
+            const payload = [{
+                body: {
+                    remoteJid: remoteJid,
+                    chatInput: text
+                }
+            }];
+
+            try {
+                logResponse(`Enviando Texto para ${url}...`);
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                logResponse(`Resposta Texto: ${JSON.stringify(data)}`);
+            } catch (error) {
+                logResponse(`ERRO Texto: ${error.message}`);
+            }
+        }
+
+        async function sendImage() {
+            const url = document.getElementById('webhookUrl').value;
+            const remoteJid = document.getElementById('remoteJid').value;
+            const fileInput = document.getElementById('carImage');
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert("Selecione uma imagem primeiro!");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async function(event) {
+                const base64Data = event.target.result.split(',')[1]; // Extrai só a string base64
+
+                const payload = [{
+                    body: {
+                        remoteJid: remoteJid,
+                        mediaType: "imageMessage",
+                        base64: base64Data
+                    }
+                }];
+
+                try {
+                    logResponse(`Enviando Imagem (${file.name}) para ${url}...`);
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await response.json();
+                    logResponse(`Resposta Imagem: ${JSON.stringify(data)}\nLembre-se: O sistema processa em 10 segundos! Olhe os logs na Vercel.`);
+                } catch (error) {
+                    logResponse(`ERRO Imagem: ${error.message}`);
+                }
+            };
+
+            reader.readAsDataURL(file);
+        }
+    </script>
+</body>
+</html>
